@@ -35,9 +35,12 @@
     /* จำลองส่วนประกอบ Minifigure ด้วย CSS Shapes */
     .part-headwear { height: 24px; width: 44px; border-radius: 12px 12px 0 0; margin-bottom: -2px; z-index: 2; }
     .part-head {
-      width: 40px; height: 38px; border-radius: 8px; display: flex;
+      width: 52px; height: 48px; border-radius: 8px; display: flex;
       align-items: center; justify-content: center; font-size: 14px; font-weight: bold;
       box-shadow: inset 0 -3px 0 rgba(0,0,0,0.1);
+    }
+    .part-head img {
+      width: 100%; height: 100%; object-fit: contain; display: block;
     }
     .part-torso-row { display: flex; align-items: center; position: relative; }
     .part-torso {
@@ -84,8 +87,11 @@
     .part-card:hover { border-color: #bbb; }
     .part-card.selected { border-color: #006db7; background-color: #f0f7fc; }
     .part-swatch {
-      width: 40px; height: 40px; border-radius: 8px; margin: 0 auto 8px;
-      display: flex; align-items: center; justify-content: center; font-size: 20px;
+      width: 44px; height: 44px; border-radius: 8px; margin: 0 auto 8px;
+      display: flex; align-items: center; justify-content: center; font-size: 20px; overflow: hidden;
+    }
+    .part-swatch img {
+      width: 100%; height: 100%; object-fit: contain; display: block;
     }
     .part-name { font-size: 12px; color: #333; margin-bottom: 4px; }
     .part-price { font-size: 12px; font-weight: bold; color: #666; }
@@ -123,13 +129,9 @@
 </div>
 
 <script>
-  // ข้อมูลจำลองของชิ้นส่วนและราคา (อ้างอิงจากหน้าเว็บจริง)
   const catalog = {
     Head: [
-      { id: 'h1', name: 'Classic Smile', color: '#ffd500', text: '^_^', price: 0.19 },
-      { id: 'h2', name: 'Cool Shades', color: '#ffd500', text: 'B-)', price: 0.24 },
-      { id: 'h3', name: 'Light Nougat', color: '#f5c19e', text: 'o_o', price: 0.25 },
-      { id: 'h4', name: 'Alien Green', color: '#78be20', text: '0_0', price: 0.31 }
+      { id: 'h1', name: 'Classic Smile', color: '#ffd500', text: '^_^', price: 0.19 }
     ],
     Torso: [
       { id: 't1', name: 'White Tee', color: '#e5e5e5', text: '', price: 0.48 },
@@ -163,7 +165,6 @@
     ]
   };
 
-  // สถานะเริ่มต้นที่เลือกไว้
   const selected = {
     Head: catalog.Head[0],
     Torso: catalog.Torso[0],
@@ -202,10 +203,16 @@
     const items = catalog[currentTab];
     grid.innerHTML = items.map(item => {
       const isSelected = selected[currentTab].id === item.id;
-      const swatchStyle = item.color ? `background-color: ${item.color}; border: 1px solid #ccc;` : 'background: #f0f0f0;';
+      const swatchStyle = item.img
+        ? 'background: transparent;'
+        : (item.color ? `background-color: ${item.color}; border: 1px solid #ccc;` : 'background: #f0f0f0;');
+      const content = item.img
+        ? `<img src="${item.img}" alt="${item.name}">`
+        : (item.icon || item.text || '');
+
       return `
         <div class="part-card ${isSelected ? 'selected' : ''}" onclick="selectPart('${item.id}')">
-          <div class="part-swatch" style="${swatchStyle}">${item.icon || item.text || ''}</div>
+          <div class="part-swatch" style="${swatchStyle}">${content}</div>
           <div class="part-name">${item.name}</div>
           <div class="part-price">$${item.price.toFixed(2)}</div>
         </div>
@@ -215,18 +222,25 @@
 
   function selectPart(id) {
     const item = catalog[currentTab].find(i => i.id === id);
+    if (!item) return;
     selected[currentTab] = item;
     renderGrid();
     updatePreview();
   }
 
   function updatePreview() {
-    // อัปเดตสีและไอคอนบนตัวละคร
     document.getElementById('view-headwear').style.backgroundColor = selected.Headwear.color;
-    
+
     const headEl = document.getElementById('view-head');
-    headEl.style.backgroundColor = selected.Head.color;
-    headEl.textContent = selected.Head.text;
+    if (selected.Head.img) {
+      headEl.style.backgroundColor = 'transparent';
+      headEl.style.boxShadow = 'none';
+      headEl.innerHTML = `<img src="${selected.Head.img}" alt="${selected.Head.name}">`;
+    } else {
+      headEl.style.backgroundColor = selected.Head.color;
+      headEl.style.boxShadow = 'inset 0 -3px 0 rgba(0,0,0,0.1)';
+      headEl.textContent = selected.Head.text || '';
+    }
 
     const torsoEl = document.getElementById('view-torso');
     torsoEl.style.backgroundColor = selected.Torso.color;
@@ -242,7 +256,6 @@
     acc2El.textContent = selected['Accessory 2'].icon;
     acc2El.style.visibility = selected['Accessory 2'].icon ? 'visible' : 'hidden';
 
-    // คำนวณราคารวม
     const total = Object.values(selected).reduce((sum, item) => sum + item.price, 0);
     document.getElementById('total-price').textContent = total.toFixed(2);
   }
@@ -260,7 +273,69 @@
     alert(`บันทึกตัวละครสำเร็จ!\n\nรายละเอียด:\n${summary}\n\nราคารวม: $${total}`);
   }
 
+  function loadWhiteHeadsFromSheet() {
+    const sheet = new Image();
+    sheet.src = 'heads_all.png';
+
+    sheet.onload = () => {
+      const rows = 7;   // เฉพาะ 7 แถวบน (หัวสีขาว/สีเนื้อ)
+      const cols = 12;  // 12 คอลัมน์ = 84 หัว
+      const startX = 8, startY = 4;
+      const gridW = 777, gridH = 392;
+      const cellW = gridW / cols;
+      const cellH = gridH / rows;
+      const loadedHeads = [];
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(cellW);
+          canvas.height = Math.ceil(cellH);
+          const ctx = canvas.getContext('2d');
+
+          ctx.drawImage(
+            sheet,
+            startX + c * cellW, startY + r * cellH, cellW, cellH,
+            0, 0, canvas.width, canvas.height
+          );
+
+          // กรองเอาเฉพาะเนื้อหัวและเส้นหน้าตา (ตัดพื้นหลังขาวและเงาเทาออก)
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const rVal = d[i], gVal = d[i + 1], bVal = d[i + 2];
+            const sat = Math.max(rVal, gVal, bVal) - Math.min(rVal, gVal, bVal);
+            const lum = (rVal + gVal + bVal) / 3;
+
+            const isSkin = sat > 14 && lum > 110;
+            const isInkOrDetail = lum < 135;
+            if (!isSkin && !isInkOrDetail) {
+              d[i + 3] = 0;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+
+          loadedHeads.push({
+            id: `wh_${r}_${c}`,
+            name: `Head #${r * cols + c + 1}`,
+            color: 'transparent',
+            img: canvas.toDataURL('image/png'),
+            price: 0.25
+          });
+        }
+      }
+
+      if (loadedHeads.length > 0) {
+        catalog.Head = loadedHeads;
+        selected.Head = loadedHeads[0];
+        if (currentTab === 'Head') renderGrid();
+        updatePreview();
+      }
+    };
+  }
+
   init();
+  loadWhiteHeadsFromSheet();
 </script>
 
 </body>
